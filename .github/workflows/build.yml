@@ -1,0 +1,39 @@
+
+name: Build patched touchHLE
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Download touchHLE with submodules
+        shell: pwsh
+        run: |
+          git clone --branch v0.3.0 --recurse-submodules https://github.com/touchHLE/touchHLE.git touchHLE-source
+
+      - name: Apply Bop It audio patch
+        shell: pwsh
+        run: |
+          Expand-Archive -LiteralPath "touchHLE-0.3.0 (2).zip" -DestinationPath extracted
+          Copy-Item "extracted/touchHLE-0.3.0/touchHLE-0.3.0/src/frameworks/audio_toolbox/audio_session.rs" "touchHLE-source/src/frameworks/audio_toolbox/audio_session.rs" -Force
+
+      - name: Compile
+        run: cargo build --release --manifest-path touchHLE-source/Cargo.toml
+
+      - name: Upload executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: touchHLE-BopIt-Windows
+          path: touchHLE-source/target/release/touchHLE.exe
